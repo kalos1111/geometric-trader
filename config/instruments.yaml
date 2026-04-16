@@ -1,0 +1,13 @@
+sectors:
+  AI:
+    leader: NVDA
+    symbols: [NVDA, AMD, MSFT, PLTR]
+  DEFENSE:
+    leader: LMT
+    symbols: [LMT, RTX, NOC, GD, LHX]
+  MINING:
+    leader: FCX
+    symbols: [MP, LAC, ALB, FCX, SCCO, RIO, BHP, CCJ, FSLR]
+
+timeframes: [M5, M10, M15, M30, H1, H4]
+primary_timeframe: M30

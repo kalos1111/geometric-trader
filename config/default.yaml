@@ -1,0 +1,32 @@
+engine:
+  pivot_lookback: 5
+  touch_tolerance_pct: 0.0025
+  min_touches: 3
+  dedup_horizontal_pct: 0.0015
+  dedup_diagonal_slope_pct: 0.10
+  dedup_diagonal_price_pct: 0.003
+  min_pivot_gap_bars: 5
+
+strategy:
+  min_confluence: 2
+  entry_proximity_pct: 0.010
+  target_rejection_wick_pct: 0.40
+  exit_confirmation_candles: 3
+  emergency_stop_pct: 0.15
+  slippage_pct: 0.0005
+  min_conviction: LOW
+  conviction_risk:
+    LOW: 0.008
+    MODERATE: 0.020
+    HIGH: 0.040
+    ULTRA: 0.075
+
+broker:
+  starting_equity: 10000.0
+  death_line_pct: 0.75
+  max_concurrent_positions: 10
+  max_total_risk_pct: 0.30
+
+backtest:
+  timeframe: M30
+  warmup_bars: 200
