@@ -80,6 +80,13 @@ class LiveRunner:
                 key = (sym, tf)
                 log.info("init.fetch", symbol=sym, timeframe=tf.value)
                 candles = self.data_source.fetch(sym, tf, start, end)
+                if len(candles) < 100:
+                    log.error(
+                        "init.insufficient_data",
+                        symbol=sym,
+                        timeframe=tf.value,
+                        candles=len(candles),
+                    )
                 self.candle_cache[key] = candles
                 engine = LineEngine(sym, tf, config=self.engine_config)
                 engine.rebuild(candles)

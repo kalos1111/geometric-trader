@@ -21,13 +21,16 @@ _INTERVAL_MAP: dict[Timeframe, str] = {
     Timeframe.H4: "1h",  # no native 4h; 1h is the closest intraday choice
 }
 
-# yfinance enforced history limits per interval (approximate)
+# yfinance enforced history limits per interval. yfinance enforces *strictly
+# less than* — at the boundary it returns empty. We back off by 2 days for
+# safety. Without this, init fails silently and the bot thinks the market
+# has only ~30 candles of history.
 _MAX_DAYS: dict[str, int] = {
-    "5m": 60,
-    "15m": 60,
-    "30m": 60,
-    "60m": 730,
-    "1h": 730,
+    "5m": 58,
+    "15m": 58,
+    "30m": 58,
+    "60m": 728,
+    "1h": 728,
     "1d": 36500,
 }
 
