@@ -206,6 +206,70 @@ def live(
 
 
 @app.command()
+def dashboard(
+    symbols: str = typer.Option(
+        ",".join(PROFITABLE_SYMBOLS), help="Symbols to trade"
+    ),
+    timeframes: str = typer.Option("M30", help="Timeframes"),
+    confluence: int = typer.Option(1, help="Minimum confluence"),
+    equity: float = typer.Option(10_000.0, help="Starting equity"),
+    cycle: int = typer.Option(30, help="Cycle seconds"),
+    port: int = typer.Option(8787, help="Dashboard port"),
+) -> None:
+    """Start live trading + dashboard server together."""
+    import threading
+
+    import uvicorn
+
+    from geometric_trader.dashboard import DashboardState, create_app
+    from geometric_trader.data.yfinance_source import YFinanceSource
+    from geometric_trader.live.runner import LiveRunner
+
+    syms = [s.strip() for s in symbols.split(",") if s.strip()]
+    tfs = _parse_timeframes(timeframes)
+
+    state = DashboardState(starting_equity=equity)
+    source = YFinanceSource()
+    strategy = GeometricStrategy(StrategyConfig(min_confluence=confluence))
+    broker = PaperBroker(BrokerConfig(starting_equity=equity))
+
+    runner = LiveRunner(
+        symbols=syms,
+        timeframes=tfs,
+        data_source=source,
+        strategy=strategy,
+        broker=broker,
+        cycle_seconds=cycle,
+        dashboard_state=state,
+    )
+
+    fastapi_app = create_app(state)
+
+    typer.echo(f"Initializing engines for {len(syms)} symbols...")
+    runner.initialize()
+
+    bot_thread = threading.Thread(target=runner.run_loop, daemon=True)
+    bot_thread.start()
+    typer.echo(f"Bot started. Dashboard at http://localhost:{port}")
+    uvicorn.run(fastapi_app, host="0.0.0.0", port=port, log_level="warning")
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(8787, help="Dashboard port"),
+) -> None:
+    """Start the dashboard server only (no trading). Useful for viewing state."""
+    import uvicorn
+
+    from geometric_trader.dashboard import DashboardState, create_app
+
+    state = DashboardState()
+    fastapi_app = create_app(state)
+    typer.echo(f"Dashboard at http://localhost:{port}")
+    uvicorn.run(fastapi_app, host="0.0.0.0", port=port, log_level="warning")
+
+
+@app.command()
 def version() -> None:
     from geometric_trader import __version__
 

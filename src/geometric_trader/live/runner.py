@@ -51,6 +51,7 @@ class LiveRunner:
         cycle_seconds: int = 30,
         history_days: int = 60,
         state_path: Path | None = None,
+        dashboard_state=None,
     ) -> None:
         self.symbols = symbols
         self.timeframes = timeframes
@@ -63,6 +64,7 @@ class LiveRunner:
         self.history_days = history_days
         self.state_path = state_path or Path("live_state.json")
         self.memory = MemoryLog()
+        self.dashboard_state = dashboard_state
 
         self.engines: dict[tuple[str, Timeframe], LineEngine] = {}
         self.candle_cache: dict[tuple[str, Timeframe], list] = {}
@@ -222,6 +224,7 @@ class LiveRunner:
                     text=f"P&L ${closed.pnl:+.2f} ({reason.value}) equity=${self.broker.equity:,.2f}",
                 ))
 
+        self._push_dashboard()
         log.info(
             "cycle.done",
             equity=f"${self.broker.equity:,.2f}",
@@ -268,3 +271,14 @@ class LiveRunner:
             )
         except Exception:
             log.exception("state.restore_failed")
+
+    def _push_dashboard(self) -> None:
+        if self.dashboard_state is None:
+            return
+        self.dashboard_state.snapshot_from_runner(
+            broker=self.broker,
+            engines=self.engines,
+            candle_cache=self.candle_cache,
+            memory=self.memory,
+            symbols=self.symbols,
+        )
