@@ -25,7 +25,7 @@ class SyntheticSource:
         base_price: float = 100.0,
         support: float | None = None,
         resistance: float | None = None,
-        drift_per_bar: float = 0.01,
+        drift_per_bar: float = 0.0,
         noise: float = 0.20,
         seed: int = 1337,
     ) -> None:

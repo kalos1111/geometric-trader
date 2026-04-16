@@ -16,6 +16,7 @@ from geometric_trader.core.models import Conviction, Decision, MarketContext
 class StrategyConfig:
     min_confluence: int = 2
     entry_proximity_pct: float = 0.010
+    min_target_distance_pct: float = 0.015
     target_rejection_wick_pct: float = 0.40
     exit_confirmation_candles: int = 3
     emergency_stop_pct: float = 0.15

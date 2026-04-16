@@ -221,26 +221,28 @@ class MarketContext(BaseModel):
         out.sort(key=lambda tl: abs(tl[1].price_at(self.now) - self.price))
         return out
 
-    def next_line_above(self) -> Optional[Line]:
+    def next_line_above(self, min_distance_pct: float = 0.0) -> Optional[Line]:
+        min_price = self.price * (1 + min_distance_pct)
         best: Optional[Line] = None
         best_gap = float("inf")
         for lines in self.lines_by_tf.values():
             for line in lines:
                 lp = line.price_at(self.now)
-                if lp > self.price:
+                if lp >= min_price:
                     gap = lp - self.price
                     if gap < best_gap:
                         best_gap = gap
                         best = line
         return best
 
-    def next_line_below(self) -> Optional[Line]:
+    def next_line_below(self, min_distance_pct: float = 0.0) -> Optional[Line]:
+        max_price = self.price * (1 - min_distance_pct)
         best: Optional[Line] = None
         best_gap = float("inf")
         for lines in self.lines_by_tf.values():
             for line in lines:
                 lp = line.price_at(self.now)
-                if lp < self.price:
+                if lp <= max_price:
                     gap = self.price - lp
                     if gap < best_gap:
                         best_gap = gap

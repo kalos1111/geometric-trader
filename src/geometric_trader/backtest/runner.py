@@ -147,10 +147,11 @@ class BacktestRunner:
             decision = self.strategy.decide(ctx)
 
             if decision.action is DecisionAction.ENTER and decision.direction is not None:
+                min_dist = self.strategy.config.min_target_distance_pct
                 target = (
-                    ctx.next_line_above()
+                    ctx.next_line_above(min_distance_pct=min_dist)
                     if decision.direction is TradeDirection.LONG
-                    else ctx.next_line_below()
+                    else ctx.next_line_below(min_distance_pct=min_dist)
                 )
                 nearby = ctx.nearby_lines(self.strategy.config.entry_proximity_pct)
                 entry_snapshot = nearby[0][1] if nearby else None

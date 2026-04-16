@@ -71,7 +71,12 @@ class GeometricStrategy:
         if not _is_bounce_pattern(direction, anchor_line.price_at(ctx.now), prev, latest):
             return _hold("no-bounce-pattern")
 
-        target = ctx.next_line_above() if direction is TradeDirection.LONG else ctx.next_line_below()
+        min_dist = self.config.min_target_distance_pct
+        target = (
+            ctx.next_line_above(min_distance_pct=min_dist)
+            if direction is TradeDirection.LONG
+            else ctx.next_line_below(min_distance_pct=min_dist)
+        )
         if target is None:
             return _hold("no-target-line")
 

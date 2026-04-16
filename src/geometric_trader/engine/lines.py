@@ -100,7 +100,8 @@ class LineEngine:
             line.touch_count = count
             line.touch_ts = stamps
 
-        # Look for new lines anchored on recent pivots only.
+        # Look for new lines: pair recent pivots with historical pivots only,
+        # not all-pairs over all pivots. Cap candidates to keep updates fast.
         tail = [c for c in all_candles if c.ts > self._last_scanned_ts]
         if tail:
             recent_window_start = len(all_candles) - len(tail) - 2 * self.config.pivot_lookback
@@ -110,11 +111,9 @@ class LineEngine:
             if recent_pivots:
                 all_pivots = detect_pivots(all_candles, lookback=self.config.pivot_lookback)
                 recent_ts = {p.ts for p in recent_pivots}
-                candidates = [
-                    line
-                    for line in self._candidates_from_pivots(all_pivots)
-                    if line.anchor2_ts in recent_ts or line.anchor1_ts in recent_ts
-                ]
+                candidates = self._candidates_recent_only(all_pivots, recent_ts)
+                if len(candidates) > 2000:
+                    candidates = candidates[:2000]
                 validated = self._validate(candidates, all_candles)
                 merged = self._dedupe(self.lines + validated)
                 self._mark_gold(merged)
@@ -124,6 +123,28 @@ class LineEngine:
         return self.lines
 
     # --- internals --------------------------------------------------------
+
+    def _candidates_recent_only(
+        self, pivots: list[Pivot], recent_ts: set
+    ) -> list[Line]:
+        """Only pairs where at least one pivot is recent — O(R*P) not O(P^2)."""
+        by_kind: dict[PivotKind, list[Pivot]] = {k: [] for k in _CONNECTION_KINDS}
+        for p in pivots:
+            by_kind[p.kind].append(p)
+
+        out: list[Line] = []
+        for kind in _CONNECTION_KINDS:
+            group = by_kind[kind]
+            recent = [p for p in group if p.ts in recent_ts]
+            for r in recent:
+                for p in group:
+                    if p is r:
+                        continue
+                    a, b = (p, r) if p.bar_index < r.bar_index else (r, p)
+                    if b.bar_index - a.bar_index < self.config.min_pivot_gap_bars:
+                        continue
+                    out.append(self._make_line(a, b))
+        return out
 
     def _candidates_from_pivots(self, pivots: list[Pivot]) -> list[Line]:
         by_kind: dict[PivotKind, list[Pivot]] = {k: [] for k in _CONNECTION_KINDS}
