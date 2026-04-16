@@ -30,3 +30,8 @@ broker:
 backtest:
   timeframe: M30
   warmup_bars: 200
+
+live:
+  symbols: [NVDA, AMD, LMT, RTX, NOC, SCCO]
+  cycle_seconds: 30
+  history_days: 60

@@ -98,6 +98,113 @@ def backtest(
         typer.echo(f"exit reasons:   {by_reason}")
 
 
+ALL_SYMBOLS = [
+    "NVDA", "AMD", "MSFT", "PLTR",
+    "LMT", "RTX", "NOC", "GD", "LHX",
+    "MP", "LAC", "ALB", "FCX", "SCCO", "RIO", "BHP", "CCJ", "FSLR",
+]
+
+
+@app.command()
+def scan(
+    days: int = typer.Option(55, help="Days of history"),
+    timeframes: str = typer.Option("M30", help="Comma-separated timeframes"),
+    confluence: int = typer.Option(1, help="Minimum confluence"),
+    equity: float = typer.Option(10_000.0, help="Per-stock equity"),
+    symbols: str = typer.Option("", help="Comma-separated symbols (empty = all 18)"),
+) -> None:
+    """Batch backtest all stocks and print a portfolio summary."""
+    from geometric_trader.data.yfinance_source import YFinanceSource
+
+    syms = [s.strip() for s in symbols.split(",") if s.strip()] if symbols else ALL_SYMBOLS
+    tfs = _parse_timeframes(timeframes)
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=days)
+    source = YFinanceSource()
+
+    rows: list[tuple[str, float, float, int, float]] = []
+    total_pnl = 0.0
+    total_trades = 0
+    total_wins = 0
+
+    for sym in syms:
+        strategy = GeometricStrategy(StrategyConfig(min_confluence=confluence))
+        broker = PaperBroker(BrokerConfig(starting_equity=equity))
+        runner = BacktestRunner(
+            data_source=source, strategy=strategy, broker=broker,
+            timeframes=tfs, warmup_bars=200,
+        )
+        result = runner.run(sym, start, end)
+        pnl = result.final_equity - result.starting_equity
+        pf = result.profit_factor
+        total_pnl += pnl
+        total_trades += len(result.trades)
+        total_wins += sum(1 for t in result.trades if t.pnl > 0)
+        rows.append((sym, result.total_return_pct * 100, pf, len(result.trades), pnl))
+        status = "+" if pnl > 0 else " "
+        typer.echo(
+            f"  {status} {sym:<6} {result.total_return_pct * 100:+7.2f}%  "
+            f"PF {pf:5.2f}  trades={len(result.trades):3d}  "
+            f"P&L ${pnl:+,.2f}"
+        )
+
+    typer.echo(f"\n{'='*60}")
+    overall_return = total_pnl / (equity * len(syms)) * 100 if syms else 0
+    overall_wr = total_wins / total_trades * 100 if total_trades else 0
+    typer.echo(f"  Portfolio:  {overall_return:+.2f}% return")
+    typer.echo(f"  Total P&L:  ${total_pnl:+,.2f}")
+    typer.echo(f"  Trades:     {total_trades}")
+    typer.echo(f"  Win rate:   {overall_wr:.1f}%")
+    profitable = sum(1 for _, ret, *_ in rows if ret > 0)
+    typer.echo(f"  Stocks +/-: {profitable} / {len(rows) - profitable}")
+
+
+PROFITABLE_SYMBOLS = ["NVDA", "AMD", "LMT", "RTX", "NOC", "SCCO"]
+
+
+@app.command()
+def live(
+    symbols: str = typer.Option(
+        ",".join(PROFITABLE_SYMBOLS),
+        help="Comma-separated symbols to trade",
+    ),
+    timeframes: str = typer.Option("M30", help="Comma-separated timeframes"),
+    confluence: int = typer.Option(1, help="Minimum confluence"),
+    equity: float = typer.Option(10_000.0, help="Starting equity"),
+    cycle: int = typer.Option(30, help="Seconds between cycles"),
+    history_days: int = typer.Option(60, help="Days of history for init"),
+    state_file: str = typer.Option("live_state.json", help="State persistence file"),
+) -> None:
+    """Run the live paper trading loop."""
+    from pathlib import Path
+
+    from geometric_trader.data.yfinance_source import YFinanceSource
+    from geometric_trader.execution.broker import BrokerConfig
+    from geometric_trader.execution.paper import PaperBroker
+    from geometric_trader.live.runner import LiveRunner
+    from geometric_trader.strategy.base import StrategyConfig
+    from geometric_trader.strategy.geometric import GeometricStrategy
+
+    syms = [s.strip() for s in symbols.split(",") if s.strip()]
+    tfs = _parse_timeframes(timeframes)
+
+    source = YFinanceSource()
+    strategy = GeometricStrategy(StrategyConfig(min_confluence=confluence))
+    broker = PaperBroker(BrokerConfig(starting_equity=equity))
+
+    runner = LiveRunner(
+        symbols=syms,
+        timeframes=tfs,
+        data_source=source,
+        strategy=strategy,
+        broker=broker,
+        cycle_seconds=cycle,
+        history_days=history_days,
+        state_path=Path(state_file),
+    )
+    runner.run_loop()
+
+
 @app.command()
 def version() -> None:
     from geometric_trader import __version__
